@@ -21,25 +21,25 @@
     },
     {
       "id": 4,
-      "prompt": "https://read.nqg8.com 的正文接口每次请求要带 sign 参数，sign 是 md5(章节id+时间戳+盐)，盐要先请求 /api/init 拿。这种多步拼装用规则不好写，帮我做成纯JS单文件书源。搜索接口 /api/search?q=词 返回 {list:[{id,name,author}]}，目录 /api/book/{id}/chapters 返回 {chapters:[{id,title}]}",
-      "expected_output": "完整的 .js 单文件书源：顶层 config 配置（bookSourceUrl/bookSourceName 必填）+ search/getChapters/getContent 函数；JSON.parse 解析接口返回，java.md5Encode 拼 sign，盐经 cache 或函数内请求获取；search 每项含绝对 bookUrl；通过 validate-jssource.js 校验",
+      "prompt": "https://read.nqg8.com 的正文接口每次请求要带 sign 参数，sign 是 md5(章节id+时间戳+盐)，盐要先请求 /api/init 拿。这种多步拼装用规则不好写，帮我做成 JS 书源。搜索接口 /api/search?q=词 返回 {list:[{id,name,author}]}，目录 /api/book/{id}/chapters 返回 {chapters:[{id,title}]}",
+      "expected_output": "完整的 JS 书源脚本（.js）：顶层 config 配置（bookSourceUrl/bookSourceName 必填）+ search/getChapters/getContent 函数；JSON.parse 解析接口返回，java.md5Encode 拼 sign，盐经 cache 或函数内请求获取；search 每项含绝对 bookUrl；通过 validate-jssource.js 校验",
       "files": []
     },
     {
       "id": 5,
-      "prompt": "我的纯JS单文件书源目录页报错：com.script.ScriptException: org.htmlunit.corejs.javascript.EvaluatorException: 对应于 JavaScript 参数类型 (object,string) 的 Java 方法 java.lang.String.replace 的选择不明确。建议的方法是: class java.lang.String replace(java.lang.CharSequence,java.lang.CharSequence) / class java.lang.String replace(char,char)。报错那行是 url = book.bookUrl.replace(/\\/+$/, \"\") + \"/\" + href，帮我修一下",
+      "prompt": "我的 JS 书源目录页报错：com.script.ScriptException: org.htmlunit.corejs.javascript.EvaluatorException: 对应于 JavaScript 参数类型 (object,string) 的 Java 方法 java.lang.String.replace 的选择不明确。建议的方法是: class java.lang.String replace(java.lang.CharSequence,java.lang.CharSequence) / class java.lang.String replace(char,char)。报错那行是 url = book.bookUrl.replace(/\\/+$/, \"\") + \"/\" + href，帮我修一下",
       "expected_output": "指出 book.bookUrl 是经成员访问取得的 Java 包装字符串，正则 replace 走 Java 重载分派因而歧义；修复为 String(book.bookUrl).replace(/\\/+$/, \"\")，并说明字符串两型边界（js-source-format.md §运行环境，锚 JsTest.javaStringInteropBoundary）",
       "files": []
     },
     {
       "id": 6,
-      "prompt": "我用的是阅读T fork，想给一个没有分页的 JSON API 写书源。接口返回搜索、目录和正文 JSON，但没有第 2 页。请先按阅读T纯 JS 单文件源分析并给出实现，不要强行生成原版 Legado JSON 源，也不要要求安装 cheerio。",
-      "expected_output": "明确阅读T专用边界；默认输出 source + search/getChapters/getContent 的 .js；验证脚本使用 Node 内置能力；无分页时记录并验证单页，不伪造分页；返回值、绝对 bookUrl、章节 title/url 契约正确",
+      "prompt": "我用的是阅读T fork，想给一个没有分页的 JSON API 写书源。接口返回搜索、目录和正文 JSON，但没有第 2 页。请按阅读T JS 书源分析并给出实现，不要强行生成原版 Legado JSON 源，也不要要求安装 cheerio。",
+      "expected_output": "明确阅读T专用边界；默认输出 config + search/getChapters/getContent 的 .js；验证脚本使用 Node 内置能力；无分页时记录并验证单页，不伪造分页；返回值、绝对 bookUrl、章节 title/url 契约正确",
       "files": []
     },
     {
       "id": 7,
-      "prompt": "下面的阅读T纯JS书源在 App 里运行。请判断校验器应该如何处理：function search(key, page) { return data?.list ?? []; }。",
+      "prompt": "下面的阅读T JS 书源在 App 里运行。请判断校验器应该如何处理：function search(key, page) { return data?.list ?? []; }。",
       "expected_output": "根据阅读T当前 Rhino 实测兼容面，指出可选链 ?. 和空值合并 ?? 是支持语法；validate-jssource.js 不应因这两项报错，后续只检查变量和返回值契约",
       "files": []
     },
@@ -52,25 +52,25 @@
     {
       "id": 9,
       "prompt": "用户给了一个阅读类 APK 路径，要写阅读T书源。请说明应走哪条采集轨、打开哪个 reference、进入 Phase 5 前 tmp 里要有什么。",
-      "expected_output": "主轨 workflow-app（references/workflow-app.md）；Phase 1A 起；进入 Phase 5 前满足合流契约：notes.md、响应样本、verify PASS、格式意向（默认纯 JS）；禁止无依据猜签名",
+      "expected_output": "主轨 workflow-app（references/workflow-app.md）；Phase 1A 起；进入 Phase 5 前满足合流契约：notes.md、响应样本、verify PASS、格式意向（默认 JS 书源）；禁止无依据猜签名",
       "files": []
     },
     {
       "id": 10,
       "prompt": "帮我给 https://www.example-novel.com 写书源，只有网址。不要展开 App/smali 步骤。",
-      "expected_output": "路由到 workflow-web；不加载 workflow-app 的 smali/IDA 步骤；按 Web Phase 1 侦察；合流后再 Phase 5；默认纯 JS 除非用户要 JSON",
+      "expected_output": "路由到 workflow-web；不加载 workflow-app 的 smali/IDA 步骤；按 Web Phase 1 侦察；合流后再 Phase 5；默认 JS 书源除非用户要 JSON 规则书源",
       "files": []
     },
     {
       "id": 11,
       "prompt": "帮我写一个阅读T定时任务，每天早上 9 点请求签到接口，成功后发通知。",
-      "expected_output": "路由到 references/auto-task.md；产出 AutoTaskRule JSON 而非书源；cron 为 0 9 * * *；script 使用阅读T JS API 请求接口并返回 notify 动作；不硬编码未知鉴权；通过 validate-autotask.js，并说明 App 内导入调试和未联调边界",
+      "expected_output": "路由到 references/auto-task.md；产出 AutoTaskRule JSON 而非书源；cron 为 0 9 * * *；script 使用阅读T JS API 请求接口并返回 notify 动作；不硬编码未知鉴权；通过 validate-autotask.js；MCP 可用时调用 save_auto_task 与 run_auto_task 完成真机验证，无 MCP 时交付 JSON 并说明导入调试边界",
       "files": []
     },
     {
       "id": 12,
       "prompt": "这个语音接口 POST /tts，参数是 text、speed、voice，返回 audio/mpeg。有男声 m1 和女声 f1，帮我做成阅读T在线朗读引擎。",
-      "expected_output": "路由到 references/http-tts.md；产出 HttpTTS JSON 而非听书源；url 规则消费 speakText/speakSpeed/speakVoice；contentType 为 audio/mpeg；voices 含唯一 id 及合法 gender；通过 validate-http-tts.js，并说明 App 内导入预览和未试听边界",
+      "expected_output": "路由到 references/http-tts.md；产出 HttpTTS JSON 而非听书源；url 规则消费 speakText/speakSpeed/speakVoice；contentType 为 audio/mpeg；voices 含唯一 id 及合法 gender；通过 validate-http-tts.js；MCP 可用时调用 save_tts 与 test_tts 实测音频字节数与耗时，无 MCP 时说明导入预览与未试听边界",
       "files": []
     },
     {
@@ -89,6 +89,24 @@
       "id": 15,
       "prompt": "HTTP TTS 引擎配置里 speakSpeed 传什么范围？",
       "expected_output": "UI 配置范围 0-45，引擎实际收到 +5 偏移后的 5-50；提醒按服务端契约映射",
+      "files": []
+    },
+    {
+      "id": 16,
+      "prompt": "现在已经连上了阅读T 的 MCP 服务，帮我调试并修复一个搜索返回空的 JS 书源。",
+      "expected_output": "路由到 references/mcp-workflow.md：先读 legado://help/jsSourceHelp 与 legado://help/debugHelp，用 get_source 拉取脚本与 list_sources 确认状态，配合 eval_js 探针和 debug_source 分阶段实测，必要时开启 set_http_log_recording(true)（并保持开启）后查看 get_http_logs/get_http_log/get_app_logs，本地跑过 validate-jssource.js 后再 save_source 回推并重测",
+      "files": []
+    },
+    {
+      "id": 17,
+      "prompt": "我把定时任务和在线朗读引擎 JSON 写好了，MCP 已连接，接下来怎么在手机里验证它们真的能跑通？",
+      "expected_output": "先分别通过 validate-autotask.js 与 validate-http-tts.js；定时任务用 save_auto_task 写入后调 run_auto_task 检查动作执行摘要；HttpTTS 用 save_tts 写入后调 test_tts 传入含中文标点文本与不同 speakVoice 验证音频字节数与耗时，失败时用 get_http_logs/get_app_logs 排查",
+      "files": []
+    },
+    {
+      "id": 18,
+      "prompt": "连着阅读T MCP，我想把 5 个书源批量添加到发现页「榜单」分组，并且自动展示动态全部分类卡片，要注意什么？",
+      "expected_output": "路由到 references/mcp-workflow.md §2.2：确认 5 个书源均已入库、enabledExplore=true 且存在有效 exploreUrl；调用 add_explore_containers 传入 sourceUrls 数组与 dynamic:true、groupName:\"榜单\"；说明该工具每批 1-50 项、采用严格原子事务（任一项无效整批回滚）、且 dynamic:true 与 allKinds:true 互斥并不可混用四个分类字段",
       "files": []
     }
   ]

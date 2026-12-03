@@ -1,102 +1,14 @@
 #!/usr/bin/env node
-// 纯JS单文件书源校验: node scripts/validate-jssource.js <source.js>
+// JS 书源校验: node scripts/validate-jssource.js <source.js>
 // 检查: 整文件语法 / Rhino 不兼容语法 / java.* 是否在 JsExtensions 面内 /
-//       Java 包装字符串误用 / config 必填键与类型 / 必备函数存在 / 剥除键与用户态键提示
+//       Java 包装字符串误用 / config 必填键与类型 / 必备与配对函数 / jsLib 语法
 const fs = require("fs");
 const vm = require("vm");
 const { stripAll, rhinoIssues } = require("./rhino-checks.js");
-
-// ── JS 源上下文的 java = JsExtensions(+JsEncodeUtils) ──
-const VALID_JAVA_APIS = new Set([
-  "java.ajax",
-  "java.ajaxAll",
-  "java.connect",
-  "java.get",
-  "java.head",
-  "java.post",
-  "java.webView",
-  "java.webViewGetSource",
-  "java.webViewGetOverrideUrl",
-  "java.startBrowser",
-  "java.startBrowserAwait",
-  "java.openUrl",
-  "java.showBrowser",
-  "java.getVerificationCode",
-  "java.getCookie",
-  "java.importScript",
-  "java.cacheFile",
-  "java.downloadFile",
-  "java.getFile",
-  "java.readFile",
-  "java.readTxtFile",
-  "java.deleteFile",
-  "java.unzipFile",
-  "java.unrarFile",
-  "java.un7zFile",
-  "java.unArchiveFile",
-  "java.getTxtInFolder",
-  "java.getZipStringContent",
-  "java.getZipByteArrayContent",
-  "java.getRarStringContent",
-  "java.getRarByteArrayContent",
-  "java.get7zStringContent",
-  "java.get7zByteArrayContent",
-  "java.strToBytes",
-  "java.bytesToStr",
-  "java.base64Decode",
-  "java.base64DecodeToByteArray",
-  "java.base64Encode",
-  "java.hexDecodeToByteArray",
-  "java.hexDecodeToString",
-  "java.hexEncodeToString",
-  "java.md5Encode",
-  "java.md5Encode16",
-  "java.digestHex",
-  "java.digestBase64Str",
-  "java.HMacHex",
-  "java.HMacBase64",
-  "java.createSymmetricCrypto",
-  "java.createAsymmetricCrypto",
-  "java.createSign",
-  "java.timeFormat",
-  "java.timeFormatUTC",
-  "java.encodeURI",
-  "java.htmlFormat",
-  "java.t2s",
-  "java.s2t",
-  "java.toURL",
-  "java.getWebViewUA",
-  "java.queryTTF",
-  "java.queryBase64TTF",
-  "java.replaceFont",
-  "java.toNumChapter",
-  "java.toast",
-  "java.longToast",
-  "java.log",
-  "java.logType",
-  "java.randomUUID",
-  "java.androidId",
-  "java.copyText",
-  "java.singleFlight",
-  "java.lock",
-  "java.tick",
-]);
-
-// AnalyzeRule/AnalyzeUrl 专属,JS 源上下文不存在(java.get 双参 HTTP 形式仍有效,按名放行)
-const RULE_ONLY_APIS = new Set([
-  "java.getString",
-  "java.getStringList",
-  "java.setContent",
-  "java.getElement",
-  "java.getElements",
-  "java.put",
-  "java.reGetBook",
-  "java.refreshTocUrl",
-  "java.initUrl",
-  "java.getStrResponse",
-  "java.url",
-  "java.ruleUrl",
-]);
+const {
+  JS_EXTENSIONS_APIS: VALID_JAVA_APIS,
+  RULE_ONLY_APIS,
+} = require("./java-apis.js");
 
 // ── config 配置键 ──
 const REQUIRED_CONFIG = [
@@ -117,7 +29,6 @@ const VALID_CONFIG_KEYS = new Set([
   "jsLib",
   "loginUrl",
   "loginUi",
-  "loginCheckJs",
   "coverDecodeJs",
   "eventListener",
   "customButton",
@@ -141,7 +52,8 @@ const INERT_KEYS = new Set([
   "weight",
   "respondTime", // 用户态,应用维护
   "searchUrl",
-  "exploreScreen", // 声明式管道,JS 源不走
+  "exploreScreen", // 规则书源管道,JS 源不走
+  "loginCheckJs", // JS 源由脚本自己发请求,不使用 loginCheckJs
 ]);
 
 function main() {
@@ -169,8 +81,8 @@ function main() {
   }
 
   // 3. java.* API 面
-  //    先剔除 Packages 前缀引用（Packages.java.*/Packages.javax.* 是 Rhino 直调 Java 类的合法方式，
-  //    如 Packages.java.security.SecureRandom、Packages.javax.crypto.Cipher），只校验 JsExtensions 的 java.*
+  //    先剔除 Packages 前缀引用（Packages.java.*/Packages.javax.* 是 Rhino 直调 Java 类的合法方式），
+  //    只校验 JsExtensions 的 java.*
   const cleanNoPackages = clean.replace(/\bPackages\s*\.\s*[\w.]+/g, " ");
   for (const call of new Set(cleanNoPackages.match(/\bjava\.\w+/g) || [])) {
     if (RULE_ONLY_APIS.has(call)) {
@@ -183,10 +95,7 @@ function main() {
     }
   }
 
-  // 4. Java 包装字符串上的 JS 专属操作(锚 JsTest.javaStringInteropBoundary):
-  //    成员访问取得的字符串是包装对象,同名 Java 方法优先分派;String(...) 归一化后即原生字符串。
-  //    识别面收窄到受者确定是 Java 来源的三类(实体属性/java.* 返回/Jsoup 取值);
-  //    正则字面量是识别特征,用保留正则的剥离文本(stripAll 连正则一并抹掉)。
+  // 4. Java 包装字符串上的 JS 专属操作(锚 JsTest.javaStringInteropBoundary)
   const blank = (m) => m.replace(/[^\n]/g, " ");
   const keepRe = text
     .replace(/`[^`\\]*(?:\\.[^`\\]*)*`/g, blank)
@@ -228,7 +137,7 @@ function main() {
       text +
         "\n;({ configType: typeof config," +
         " fns: [typeof search, typeof getBookInfo, typeof getChapters, typeof getContent, typeof explore, typeof login, typeof getReviewSummary, typeof getReviewDetail, typeof loginUi, typeof loginAction]," +
-        ' config: typeof config === "object" ? config : null })',
+        ' config: typeof config === "object" && config !== null && !Array.isArray(config) ? config : null })',
       context,
       { timeout: 3000 },
     );
@@ -237,10 +146,10 @@ function main() {
   }
 
   if (probe) {
-    if (probe.configType !== "object") {
-      errors.push("缺少顶层 config 配置对象");
+    const config = probe.config;
+    if (probe.configType !== "object" || !config) {
+      errors.push("缺少合法的顶层 config 配置对象");
     } else {
-      const config = probe.config;
       for (const [key, severity, msg] of REQUIRED_CONFIG) {
         if (config[key] === undefined || config[key] === "") {
           (severity === "error" ? errors : warnings).push(
@@ -254,18 +163,28 @@ function main() {
         errors.push("header 须是 JSON 字符串");
       if (typeof config.concurrentRate === "number")
         errors.push("concurrentRate 须是字符串");
+      if (typeof config.jsLib === "string" && config.jsLib.trim()) {
+        try {
+          new vm.Script(config.jsLib);
+        } catch (e) {
+          errors.push(`config.jsLib JS语法错误: ${e.message}`);
+        }
+        rhinoIssues(config.jsLib).forEach(({ line, msg }) => {
+          errors.push(`config.jsLib line ${line}: ${msg}`);
+        });
+      }
       for (const k of Object.keys(config)) {
         if (STRIPPED_KEYS.has(k))
           warnings.push(`config.${k} 在导入提取时被剥除,写了无效`);
         else if (INERT_KEYS.has(k))
-          warnings.push(`config.${k} 对 JS 源不生效(用户态或声明式管道字段)`);
+          warnings.push(`config.${k} 对 JS 源不生效(用户态或规则书源字段)`);
         else if (!VALID_CONFIG_KEYS.has(k))
           warnings.push(`config 未知键: ${k}`);
       }
     }
     const [s, gbi, gc, gct, exp, lgn, rs, rd, luFn, laFn] = probe.fns;
     // 文件源(bookSourceType=3)详情页直转下载导入:目录/正文函数不参与,downloadUrls 由 getBookInfo 供给
-    const isFileSource = probe.config && probe.config.bookSourceType === 3;
+    const isFileSource = Boolean(config && config.bookSourceType === 3);
     const required = isFileSource
       ? [
           ["search", s],
@@ -281,9 +200,8 @@ function main() {
     });
     if (!isFileSource && gbi !== "function")
       console.log("(getBookInfo 未定义 — 可选,详情沿用 search 阶段字段)");
-    if (probe.config) {
-      const eu = probe.config.exploreUrl;
-      // 提取侧语义:数组=分类项列表(空数组视同未声明),字符串=名称::url 行文/JSON 文本
+    if (config) {
+      const eu = config.exploreUrl;
       const declared = Array.isArray(eu)
         ? eu.length > 0
         : typeof eu === "string" && eu !== "";
@@ -304,8 +222,7 @@ function main() {
           "声明了 exploreUrl 须配对实现 explore(url, page) — 契约同 search",
         );
       }
-      const lu = probe.config.loginUi;
-      // 提取侧语义:数组=RowUi 项列表(空数组视同未声明),字符串=JSON 文本
+      const lu = config.loginUi;
       const luDeclared = Array.isArray(lu)
         ? lu.length > 0
         : typeof lu === "string" && lu !== "";
@@ -324,7 +241,6 @@ function main() {
       if (luDeclared && lgn !== "function") {
         errors.push("声明了 loginUi 须配对实现 login() — 表单登录提交时调用");
       }
-      // 登录UI v2:loginUi 函数形态,与 config.loginUi 数据互斥,配对 loginAction
       if (luFn === "function") {
         if (luDeclared)
           errors.push("loginUi 函数与 config.loginUi 数据只能二选一");
@@ -332,6 +248,10 @@ function main() {
           errors.push(
             "声明了 loginUi 函数(登录UI v2)须配对实现 loginAction(action, state, form)",
           );
+      } else if (laFn === "function") {
+        errors.push(
+          "声明了 loginAction 函数(登录UI v2)须配对实现 loginUi(state)",
+        );
       }
     }
     if (

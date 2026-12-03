@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // 阅读T HTTP 在线朗读引擎 JSON 校验: node scripts/validate-http-tts.js <http-tts.json>
 const fs = require("fs");
+const vm = require("vm");
+const { rhinoIssues } = require("./rhino-checks.js");
 
 const GENDERS = new Set(["male", "female", "unknown"]);
 const AGES = new Set(["child", "young", "middle", "old", "unknown"]);
@@ -22,6 +24,33 @@ function validateLoginUi(value, label, errors) {
   if (Array.isArray(value)) return;
   const parsed = parseJsonField(value, label, errors);
   if (parsed !== null && !Array.isArray(parsed)) errors.push(`${label} 须表示数组`);
+}
+
+function checkJsSnippet(code, label, errors) {
+  if (typeof code !== "string" || !code.trim()) return;
+  try {
+    new vm.Script(code);
+  } catch (e) {
+    errors.push(`${label} 语法错误: ${e.message}`);
+  }
+  rhinoIssues(code).forEach(({ line, msg }) => {
+    errors.push(`${label} line ${line}: ${msg}`);
+  });
+}
+
+function validateUrlEmbeddedJs(url, label, errors) {
+  if (typeof url !== "string" || !url.trim()) return;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("@js:")) {
+    checkJsSnippet(trimmed.slice(4), `${label}[@js:]`, errors);
+    return;
+  }
+  const matches = trimmed.match(/<js>([\s\S]*?)<\/js>/g);
+  if (matches) {
+    matches.forEach((m, i) => {
+      checkJsSnippet(m.replace(/<\/?js>/g, ""), `${label}[<js>#${i}]`, errors);
+    });
+  }
 }
 
 function parseVoices(value, label, errors) {
@@ -78,6 +107,16 @@ function main() {
     if (engine.pauseDuration !== undefined && (!Number.isInteger(engine.pauseDuration) || engine.pauseDuration < 0)) errors.push(`${at}.pauseDuration 须是非负整数`);
     parseJsonField(engine.header, `${at}.header`, errors);
     validateLoginUi(engine.loginUi, `${at}.loginUi`, errors);
+    if (engine.jsLib !== undefined && engine.jsLib !== null) {
+      if (typeof engine.jsLib !== "string") errors.push(`${at}.jsLib 须是字符串`);
+      else checkJsSnippet(engine.jsLib, `${at}.jsLib`, errors);
+    }
+    if (engine.loginCheckJs !== undefined && engine.loginCheckJs !== null) {
+      if (typeof engine.loginCheckJs !== "string") errors.push(`${at}.loginCheckJs 须是字符串`);
+      else checkJsSnippet(engine.loginCheckJs, `${at}.loginCheckJs`, errors);
+    }
+    validateUrlEmbeddedJs(engine.url, `${at}.url`, errors);
+
     const voices = parseVoices(engine.voices, `${at}.voices`, errors);
     if (voices.length > 1 && typeof engine.url === "string" && !engine.url.includes("speakVoice")) {
       errors.push(`${at} 配置了多个音色，但 url 未消费 speakVoice`);
@@ -90,14 +129,14 @@ function main() {
   });
 
   if (errors.length) {
-    console.log(`\n${errors.length} 个错误:`);
-    errors.forEach((e) => console.log(`  x ${e}`));
+    console.log(`\n❌ ${errors.length} 个错误:`);
+    errors.forEach((e) => console.log(`  ✗ ${e}`));
   }
   if (warnings.length) {
-    console.log(`\n${warnings.length} 个警告:`);
+    console.log(`\n⚠️  ${warnings.length} 个警告:`);
     warnings.forEach((w) => console.log(`  ! ${w}`));
   }
-  if (!errors.length && !warnings.length) console.log("全部通过");
+  if (!errors.length && !warnings.length) console.log("✅ 全部通过");
   process.exit(errors.length ? 1 : 0);
 }
 

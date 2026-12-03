@@ -1,4 +1,6 @@
-# 纯JS单文件书源（仅本 fork）
+# JS 书源格式规范（阅读T）
+
+> 连接阅读T MCP 时，以实时资源 `legado://help/jsSourceHelp` 为准；本文提供字段速查与 `verify.js` → `mainJs` 迁移映射。
 
 一个 `.js` 文件即一个完整书源：顶层为一个 `config` 配置对象与若干 `function` 声明，声明即生效。
 `search` / `getChapters` / `getContent` 必备（缺失在导入/保存时报错），`getBookInfo` 可选；
@@ -107,7 +109,7 @@ RowUi 数组 `[{name, type, action?}]`，与顶层 `login` 函数成对；动态
 `downloadUrls` 是字符串数组（相对地址按 `book.bookUrl` 补全），文件源必填：详情页据此弹
 下载列表，选中项下载导入为本地书。
 
-**Chapter**：`title`、`url` 必填，缺失的条目被丢弃；相对 `url` 按 `book.tocUrl` 补全。`getContent` 的第三个参数 `nextChapterUrl` 由应用传入，纯 JS 源自行决定是否使用。
+**Chapter**：`title`、`url` 必填，缺失的条目被丢弃；相对 `url` 按 `book.tocUrl` 补全。`getContent` 的第三个参数 `nextChapterUrl` 由应用传入，JS 源自行决定是否使用。
 分卷行：`isVolume: true` 且 `url` 与 `title` 相同，不抓正文。可选 `isVip`/`isPay`/
 `wordCount`/`tag`/`resourceUrl`（音频真实地址）。`index` 由应用按数组序注入。
 

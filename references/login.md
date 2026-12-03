@@ -44,7 +44,7 @@ const config = {
 }
 ```
 
-纯 JS 源需要配置 `loginUi` 并实现顶层 `login()`：
+JS 源需要配置 `loginUi` 并实现顶层 `login()`：
 
 ```js
 const config = {
@@ -81,7 +81,7 @@ function login() {
 
 ## 4. 动态状态 UI
 
-动态 UI 使用显式状态协议。纯 JS 源在顶层实现两个函数；声明式源将两个函数
+动态 UI 使用显式状态协议。JS 源在顶层实现两个函数；规则书源将两个函数
 放入 `loginUrl` 的 JS，并把 `loginUi` 设置为 `{\"version\":2}`。
 
 ```js
@@ -202,7 +202,7 @@ token 等登录信息。需要保留的字段必须一并返回；认证 header 
 })()
 ```
 
-纯 JS 源的请求由函数自己发出，`config.loginCheckJs` 不会自动包裹这些请求；应
+JS 源的请求由函数自己发出，`config.loginCheckJs` 不会自动包裹这些请求；应
 在 `search`、`getBookInfo`、`getChapters` 或 `getContent` 中检查返回值，发现失效
 时调用 `source.removeLoginInfo()` 并抛出可理解的错误。
 

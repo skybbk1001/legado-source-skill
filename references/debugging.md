@@ -1,6 +1,6 @@
 # 调试与排错
 
-**前提**：AI 通过 Playwright MCP / curl / WebFetch 验证规则；App 内行为（运行时变量、`java.log`、字体反爬、`loginCheckJs` 实际效果）只能让用户实测后反馈。
+**前提**：接入阅读T MCP 时，AI 可直接通过 `eval_js`、`debug_source`、`check_source`、`get_http_logs`/`get_http_log`、`get_app_logs` 与 Cookie 工具在真机环境排查（详见 [[mcp-workflow.md]]）；仅在无 MCP 离线模式下，App 内部行为（运行时变量、字体反爬、`loginCheckJs` 实效等）需请用户导入实测后反馈。
 
 ## AI 端可用的调试手法
 
@@ -101,15 +101,15 @@ java.logType(variable);
 | 图片不显示 | Referer 检查 | URL 拼 `,{"headers":{"Referer":"..."}}` |
 | 图片需解密 | 加密 CDN | `imageDecode` 写解密 JS |
 
-### 纯JS单文件源
+### JS 书源
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | 报错"Java 方法 java.lang.String.replace 的选择不明确/ambiguous" | 对 Java 来源字符串（`book.*`/`chapter.*` 属性、Jsoup 取值、`java.ajax()` 返回）调了正则 `replace`，走 Java 重载分派 | 受者先 `String(...)` 归一化；机制见 [[js-source-format.md]] §运行环境 |
 | `split`/`.length`/`===`/判空结果不合预期 | 同上：Java 包装字符串语义 | 同上 |
-| 调试细节比声明式少 | JS 源调试打印编组结果（计数/首条字段/首末章/正文），"源码查看"存函数返回值 JSON；函数内部过程 App 不可见 | 函数内中间值用 `java.log(...)` 打点 |
+| 调试细节比声明式少 | JS 源调试打印编组结果（计数/首条字段/首末章/正文），"源码查看"存函数返回值 JSON（缓冲位 `10`/`20`/`30`/`40`）；函数内部过程 App 不可见 | 函数内中间值用 `java.log(...)` 打点，或用 MCP `eval_js` / `get_app_logs` 排查 |
 | 调试正常但真实搜索无结果 | 源不在搜索范围（分组未含）/被精准搜索过滤/未启用 | 让用户检查搜索范围、精准搜索开关、源启用态 |
-| 发现页无此源/点击报"缺少函数 explore" | `exploreUrl` 与 `explore` 未成对 | 配置 `exploreUrl`（`名称::url` 每行一个）并实现 `explore(url, page)`，契约同 search |
+| 发现页无此源/点击报"缺少函数 explore" | `exploreUrl` 与 `explore` 未成对 | 配置 `exploreUrl`（首选 `[{ title, url, style? }]` 数组，也支持 `名称::url` 文本行）并实现 `explore(url, page)`，契约同 search |
 
 ### 反爬
 

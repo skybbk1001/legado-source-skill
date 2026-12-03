@@ -39,6 +39,24 @@ function normalizeScript(script) {
   return text;
 }
 
+function checkJsField(raw, label, errors, allowWrapper = false) {
+  if (raw == null || raw === "") return;
+  if (typeof raw !== "string") {
+    errors.push(`${label} 须是字符串`);
+    return;
+  }
+  if (!raw.trim()) return;
+  const code = allowWrapper ? normalizeScript(raw) : raw;
+  try {
+    new vm.Script(code);
+  } catch (e) {
+    errors.push(`${label} 语法错误: ${e.message}`);
+  }
+  rhinoIssues(code).forEach(({ line, msg }) => {
+    errors.push(`${label} line ${line}: ${msg}`);
+  });
+}
+
 function validateJsonString(value, label, errors) {
   if (value == null || value === "") return;
   if (typeof value !== "string") return errors.push(`${label} 须是 JSON 字符串`);
@@ -81,11 +99,10 @@ function main() {
     validateJsonString(task.header, `${at}.header`, errors);
     validateJsonString(task.loginUi, `${at}.loginUi`, errors);
 
-    if (typeof task.script === "string" && task.script.trim()) {
-      const script = normalizeScript(task.script);
-      try { new vm.Script(script); } catch (e) { errors.push(`${at}.script 语法错误: ${e.message}`); }
-      rhinoIssues(script).forEach(({ line, msg }) => errors.push(`${at}.script line ${line}: ${msg}`));
-    }
+    checkJsField(task.script, `${at}.script`, errors, true);
+    checkJsField(task.jsLib, `${at}.jsLib`, errors, false);
+    checkJsField(task.loginCheckJs, `${at}.loginCheckJs`, errors, true);
+
     Object.keys(task).forEach((key) => {
       if (!KNOWN_KEYS.has(key)) warnings.push(`${at} 未知字段: ${key}`);
       if (RUNTIME_KEYS.has(key)) warnings.push(`${at}.${key} 是运行状态，新任务通常不应携带`);
@@ -93,14 +110,14 @@ function main() {
   });
 
   if (errors.length) {
-    console.log(`\n${errors.length} 个错误:`);
-    errors.forEach((e) => console.log(`  x ${e}`));
+    console.log(`\n❌ ${errors.length} 个错误:`);
+    errors.forEach((e) => console.log(`  ✗ ${e}`));
   }
   if (warnings.length) {
-    console.log(`\n${warnings.length} 个警告:`);
+    console.log(`\n⚠️  ${warnings.length} 个警告:`);
     warnings.forEach((w) => console.log(`  ! ${w}`));
   }
-  if (!errors.length && !warnings.length) console.log("全部通过");
+  if (!errors.length && !warnings.length) console.log("✅ 全部通过");
   process.exit(errors.length ? 1 : 0);
 }
 

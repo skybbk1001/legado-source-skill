@@ -1,0 +1,31 @@
+{
+  "bookSourceUrl": "https://example.com",
+  "bookSourceName": "示例规则书源",
+  "bookSourceType": 0,
+  "enabled": true,
+  "enabledExplore": false,
+  "enabledCookieJar": true,
+  "searchUrl": "https://example.com/search?q={{key}}&page={{page}}",
+  "loginUrl": "https://example.com/login",
+  "ruleSearch": {
+    "checkKeyWord": "诡秘之主",
+    "bookList": "div.book-item",
+    "name": "h3 a@text",
+    "author": "span.author@text",
+    "bookUrl": "h3 a@href"
+  },
+  "ruleBookInfo": {
+    "name": "h1@text",
+    "author": "span.author@text",
+    "intro": "div.intro@html"
+  },
+  "ruleToc": {
+    "chapterList": "ul.toc li a",
+    "chapterName": "text",
+    "chapterUrl": "href"
+  },
+  "ruleContent": {
+    "content": "@js:String(result).trim()",
+    "replaceRegex": "##\\s{2,}##\n"
+  }
+}
